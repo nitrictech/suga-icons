@@ -32,11 +32,6 @@ Each icon renders an `<svg>` at 16 by 16 and takes its colour from
 and an `aria-label` when an icon carries meaning on its own. Any other SVG prop
 is passed through.
 
-Most icons sit exactly in the middle of their box. An icon with a stroke on its
-centre line, such as `Plus` or `ArrowUp`, sits half a pixel up or left of the
-middle instead, because a 1px stroke can't be centred in an even-sized box
-without blurring.
-
 Keep icons at 16px and leave `strokeWidth` alone. Other sizes and stroke widths
 work, but they move strokes off the pixel grid, which is the blur these icons
 exist to avoid. For 12px and 20px, use the
