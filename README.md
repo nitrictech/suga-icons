@@ -83,7 +83,8 @@ stays sharp at 2x its size and blurs at any other size, so don't scale
 `Plus20` down to 16px or `Plus` up to 20px; use the version drawn for that
 size. Only some icons have 12px and 20px versions:
 
-- 12px: Clock, GitBranch, Plus, Refresh, User, Webhook, Wrench, X
+- 12px: Clock, EllipsisVertical, GitBranch, Plus, Refresh, Square, User,
+  Webhook, Wrench, X
 - 20px: Archive, CalendarClock, ChevronLeft, FilePen, FileText, Globe, Inbox,
   Library, MessageCircle, MessageSquareOff, Monitor, Pencil, PencilLine, Plus,
   RefreshCcw, Search, Settings, ShieldCheck, Sliders, SmilePlus, Upload, User,

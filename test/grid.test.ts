@@ -103,6 +103,20 @@ describe.each(icons)("$path", (icon) => {
   });
 });
 
+// Compares the shapes as written, so the same picture written two different
+// ways is not caught.
+test("no two icons of one size share a drawing", () => {
+  const firstWithDrawing = new Map<string, string>();
+  const duplicates: string[] = [];
+  for (const icon of icons) {
+    const drawing = `${icon.size}px ${JSON.stringify(icon.shapes)}`;
+    const first = firstWithDrawing.get(drawing);
+    if (first) duplicates.push(`${first} and ${icon.path}`);
+    else firstWithDrawing.set(drawing, icon.path);
+  }
+  expect(duplicates).toEqual([]);
+});
+
 test("every folder in icons/ is a size that gets read", () => {
   const folders = readdirSync(ICONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
