@@ -1,14 +1,20 @@
 import { readdirSync } from "node:fs";
 import svgpath from "svgpath";
 import { describe, expect, test } from "vitest";
-import { ICONS_DIR, readIcons, type Shape, SIZES } from "../scripts/read-icons";
+import {
+  ICONS_DIR,
+  readIcons,
+  type Shape,
+  VARIANTS,
+} from "../scripts/read-icons";
 import type { IconSize } from "../src/render-icon";
 
 // Stroke centres must stay inside 1.5 to size - 1.5, which leaves one empty
-// pixel on every side. A 1px stroke centred on 1.5 fills pixel 1, so a 16px
-// icon drawn edge to edge covers pixels 1 to 14, an even width that sits
-// exactly in the middle of the box. An icon with a stroke on its centre line
-// is an odd width instead and stops at size - 2.5, covering pixels 1 to 13.
+// pixel on every side. A 1px stroke centred on 1.5 fills pixel 1, so a 15px
+// icon drawn edge to edge covers pixels 1 to 13. Every size is odd, so the
+// middle of the box is the middle of a pixel: a stroke on the centre line
+// fills that pixel, and a drawing an odd number of pixels across sits exactly
+// in the middle.
 const bounds = (size: IconSize) => ({ min: 1.5, max: size - 1.5 });
 
 const onHalfPixel = (value: number) =>
@@ -120,15 +126,19 @@ test("no two icons of one size share a drawing", () => {
 test("every folder in icons/ is a size that gets read", () => {
   const folders = readdirSync(ICONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => Number(entry.name));
-  expect(folders.sort()).toEqual(SIZES.filter((size) => size !== 16));
+    .map((entry) => entry.name);
+  expect(folders.sort()).toEqual(
+    Object.values(VARIANTS)
+      .map((variant) => variant.folder)
+      .sort(),
+  );
 });
 
-test.each(icons.filter((icon) => icon.size !== 16))(
-  "$path has a 16px version",
+test.each(icons.filter((icon) => icon.size !== 15))(
+  "$path has a 15px version",
   (icon) => {
     expect(
-      icons.some((other) => other.size === 16 && other.file === icon.file),
+      icons.some((other) => other.size === 15 && other.file === icon.file),
     ).toBe(true);
   },
 );

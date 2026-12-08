@@ -5,10 +5,22 @@ import type { IconSize } from "../src/render-icon";
 export const ICONS_DIR: string = join(import.meta.dirname, "..", "icons");
 
 /**
- * The 16px set lives in icons/. The 12px and 20px versions of some icons are
- * drawn separately for those sizes and live in icons/12/ and icons/20/.
+ * The sizes icons are drawn for. Each is an odd number of pixels, so a 1px
+ * stroke on an icon's centre line fills one whole pixel column or row.
  */
-export const SIZES: readonly IconSize[] = [12, 16, 20];
+export const SIZES: readonly IconSize[] = [11, 15, 19];
+
+/**
+ * The 15px set lives in icons/. Some icons are also drawn for 11px and 19px.
+ * Those live in a folder named for the size and take its suffix on their
+ * component name: icons/small/plus.svg becomes PlusSmall.
+ */
+export const VARIANTS: Readonly<
+  Record<Exclude<IconSize, 15>, { folder: string; suffix: string }>
+> = {
+  11: { folder: "small", suffix: "Small" },
+  19: { folder: "large", suffix: "Large" },
+};
 
 // Every icon file opens with exactly this line for its size, so stroke and
 // size defaults can't drift between icons. renderIcon applies the same
@@ -30,8 +42,9 @@ export type Icon = {
   file: string;
   size: IconSize;
   /**
-   * The source's path under icons/ without `.svg`: `plus` for 16px,
-   * `12/plus` for 12px. The component module and subpath export use it too.
+   * The source's path under icons/ without `.svg`: `plus` for 15px,
+   * `small/plus` for 11px. The component module and subpath export use it
+   * too.
    */
   path: string;
   name: string;
@@ -40,22 +53,14 @@ export type Icon = {
 
 /**
  * `arrow-up-right` becomes `ArrowUpRight` and `link-2` becomes `Link2`.
- * Other sizes take the size as a suffix: `plus` at 12px becomes `Plus12`.
+ * Other sizes take their size's suffix: `plus` at 11px becomes `PlusSmall`.
  */
 export function componentName(file: string, size: IconSize): string {
   const name = file
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
-  if (size === 16) return name;
-  // `link-2` at 20px would be `Link220`, which reads as Link 220 and could
-  // clash with a 16px `link-220`.
-  if (/\d$/.test(name)) {
-    throw new Error(
-      `${size}/${file}.svg: a name ending in a digit can't take a size suffix yet; decide how to name it first`,
-    );
-  }
-  return `${name}${size}`;
+  return size === 15 ? name : `${name}${VARIANTS[size].suffix}`;
 }
 
 /**
@@ -63,7 +68,7 @@ export function componentName(file: string, size: IconSize): string {
  * inside the standard opening tag, so the generator never has to guess.
  */
 export function parseIcon(file: string, size: IconSize, source: string): Icon {
-  const path = size === 16 ? file : `${size}/${file}`;
+  const path = size === 15 ? file : `${VARIANTS[size].folder}/${file}`;
   const lines = source.trimEnd().split(/\r?\n/);
   if (lines[0] !== svgOpen(size)) {
     throw new Error(
@@ -101,7 +106,8 @@ export function parseIcon(file: string, size: IconSize, source: string): Icon {
  */
 export function readIcons(): Icon[] {
   return SIZES.flatMap((size) => {
-    const dir = size === 16 ? ICONS_DIR : join(ICONS_DIR, String(size));
+    const dir =
+      size === 15 ? ICONS_DIR : join(ICONS_DIR, VARIANTS[size].folder);
     return readdirSync(dir)
       .filter((entry) => entry.endsWith(".svg"))
       .map((entry) => {

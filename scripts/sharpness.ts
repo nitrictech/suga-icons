@@ -11,9 +11,9 @@
 // count, so a diagonal's soft edge beside a crisp line is not reported.
 //
 // At 1x it also finds the first and last pixel column and row each icon
-// inks. The drawing must sit exactly in the middle of the box, or half a
-// pixel up or left of the middle, which is where an icon goes when a stroke on
-// its centre line stops it being centred.
+// inks. The drawing must leave the outermost pixel on every side empty, which
+// a curve can break by bulging past its end points where the grid test
+// doesn't look, and it must sit exactly in the middle of the box.
 // Lists every failure and exits with an error if there are any.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -90,6 +90,7 @@ const page = icons
 const browser = await chromium.launch();
 const soft: string[] = [];
 const offCentre: string[] = [];
+const inMargin: string[] = [];
 try {
   const decoder = await browser.newPage();
   for (const scale of SCALES) {
@@ -175,18 +176,25 @@ try {
           bottom = Math.max(bottom, y);
         }
       }
+      const last = icon.size - 1;
+      if (left === 0 || top === 0 || right === last || bottom === last) {
+        inMargin.push(
+          `${icon.name}: columns ${left} to ${right}, rows ${top} to ${bottom} reach the outermost pixel`,
+        );
+      }
       // How far the middle of the ink is from the middle of the box.
       const across = (left + right + 1 - icon.size) / 2;
       const down = (top + bottom + 1 - icon.size) / 2;
-      if ([across, down].every((offset) => offset === 0 || offset === -0.5)) {
-        return;
-      }
+      if (across === 0 && down === 0) return;
       offCentre.push(
         `${icon.name}: columns ${left} to ${right} are ${across}px off centre, rows ${top} to ${bottom} are ${down}px off`,
       );
     });
     console.log(
-      `1x: ${icons.length - offCentre.length}/${icons.length} drawings centred, or half a pixel up or left`,
+      `1x: ${icons.length - offCentre.length}/${icons.length} drawings centred`,
+    );
+    console.log(
+      `1x: ${icons.length - inMargin.length}/${icons.length} drawings leave the outermost pixel empty`,
     );
   }
 } finally {
@@ -201,4 +209,9 @@ if (offCentre.length) {
     `\n${offCentre.length} drawings off centre:\n${offCentre.join("\n")}`,
   );
 }
-if (soft.length || offCentre.length) process.exit(1);
+if (inMargin.length) {
+  console.log(
+    `\n${inMargin.length} drawings in the margin:\n${inMargin.join("\n")}`,
+  );
+}
+if (soft.length || offCentre.length || inMargin.length) process.exit(1);
