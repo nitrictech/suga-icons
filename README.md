@@ -32,6 +32,11 @@ Each icon renders an `<svg>` at 16 by 16 and takes its colour from
 and an `aria-label` when an icon carries meaning on its own. Any other SVG prop
 is passed through.
 
+Most icons sit exactly in the middle of their box. An icon with a stroke on its
+centre line, such as `Plus` or `ArrowUp`, sits half a pixel up or left of the
+middle instead, because a 1px stroke can't be centred in an even-sized box
+without blurring.
+
 Keep icons at 16px and leave `strokeWidth` alone. Other sizes and stroke widths
 work, but they move strokes off the pixel grid, which is the blur these icons
 exist to avoid. For 12px and 20px, use the
@@ -124,7 +129,9 @@ React components from them.
 
 `bun run test` checks the grid rules in the source at every size.
 `bun run sharpness` renders every icon at every size in Chromium at 1x and 2x
-and fails if any straight stroke doesn't come out solid; CI runs both.
+and fails if any straight stroke doesn't come out solid, or if a drawing sits
+anywhere but the middle of its box or half a pixel up or left of it; CI runs
+both.
 `bun run audit -- --only bot,send` writes `audit/sheet.png` for review,
 showing each icon at 1x, at 2x and with its 1x pixels zoomed, with its 12px
 and 20px versions beside it. `bun run preview` serves a searchable gallery of
