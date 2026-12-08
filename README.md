@@ -86,7 +86,8 @@ size. Only some icons have 12px and 20px versions:
 - 12px: Clock, GitBranch, Plus, Refresh, User, Webhook, Wrench, X
 - 20px: Archive, CalendarClock, ChevronLeft, FilePen, FileText, Globe, Inbox,
   Library, MessageCircle, MessageSquareOff, Monitor, Pencil, PencilLine, Plus,
-  RefreshCcw, Search, Settings, ShieldCheck, SmilePlus, Upload, User, X
+  RefreshCcw, Search, Settings, ShieldCheck, Sliders, SmilePlus, Upload, User,
+  X
 
 ## Drawing an icon
 
@@ -97,10 +98,18 @@ the 16px icon (`icons/12/plus.svg` becomes `Plus12`); every one needs a 16px
 version and must read as the same icon. Run `bun run generate` to rebuild the
 React components from them.
 
-- Draw in the 16 by 16 view box, inside 1.5 to 13.5, centred on 7.5. At 12px
-  draw inside 1.5 to 9.5, centred on 5.5, and at 20px inside 1.5 to 17.5,
-  centred on 9.5. Each keeps the 16px grid's margins: one empty pixel before
-  the drawing and two after it.
+- Draw in the 16 by 16 view box and leave one empty pixel on every side:
+  stroke centres stay inside 1.5 to 14.5 (1.5 to 10.5 at 12px, 1.5 to 18.5 at
+  20px).
+- Centre the drawing in the box when you can. An icon with no stroke along its
+  centre line is drawn an even number of pixels wide, centred on 8 (6 at 12px,
+  10 at 20px), so it sits exactly in the middle. An icon that needs a stroke on
+  its centre line, such as Plus's bars or an arrow's shaft, can't sit in the
+  middle without blurring that stroke. Draw it an odd width, half a pixel up
+  and left: inside 1.5 to 13.5, centred on 7.5 (1.5 to 9.5 around 5.5 at 12px,
+  1.5 to 17.5 around 9.5 at 20px). Decide width and height separately, and
+  give icons that share an outline, such as the circle icons, the same size as
+  each other.
 - Put horizontal and vertical lines on `.5` coordinates. Give stroked
   rectangles `.5` corners and whole-number sizes, and stroked circles a radius
   that puts their edges on `.5`.
