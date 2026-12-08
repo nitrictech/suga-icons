@@ -86,7 +86,8 @@ size. Only some icons have 12px and 20px versions:
 - 12px: Clock, GitBranch, Plus, Refresh, User, Webhook, Wrench, X
 - 20px: Archive, CalendarClock, ChevronLeft, FilePen, FileText, Globe, Inbox,
   Library, MessageCircle, MessageSquareOff, Monitor, Pencil, PencilLine, Plus,
-  RefreshCcw, Search, Settings, ShieldCheck, SmilePlus, Upload, User, X
+  RefreshCcw, Search, Settings, ShieldCheck, Sliders, SmilePlus, Upload, User,
+  X
 
 ## Drawing an icon
 
