@@ -1,5 +1,6 @@
 // Renders every icon, at every size, as inline SVG in Chromium at 1x and 2x
-// and checks that each straight stroke lands on whole pixels.
+// and checks that each straight stroke lands on whole pixels and that each
+// drawing is centred in its box.
 //
 //   bun run sharpness
 //
@@ -8,7 +9,12 @@
 // render solid. A stroke that straddles two pixel rows has no such pixel and
 // fails, as does one the renderer draws faint. Neighbouring shapes don't
 // count, so a diagonal's soft edge beside a crisp line is not reported.
-// Lists every failing stroke and exits with an error if there are any.
+//
+// At 1x it also finds the first and last pixel column and row each icon
+// inks. The drawing must sit exactly in the middle of the box, or half a
+// pixel up or left of the middle, which is where an icon goes when a stroke on
+// its centre line stops it being centred.
+// Lists every failure and exits with an error if there are any.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -20,6 +26,9 @@ const CRISP = 0.9;
 const CELL = 24;
 const COLUMNS = 12;
 const SCALES = [1, 2];
+// A pixel counts as part of the drawing when it is at least this dark. Faint
+// pixels, such as the halo round a line's rounded end, don't.
+const INK = 0.375;
 
 type Stroke = { horizontal: boolean; at: number; along: number };
 
@@ -62,6 +71,7 @@ function straightStrokes(icon: Icon): Stroke[] {
 
 const icons = readIcons().map((icon) => ({
   name: icon.name,
+  size: icon.size,
   svg: readFileSync(join(ICONS_DIR, `${icon.path}.svg`), "utf8").replace(
     "<svg ",
     '<svg style="display:block" ',
@@ -79,6 +89,7 @@ const page = icons
 
 const browser = await chromium.launch();
 const soft: string[] = [];
+const offCentre: string[] = [];
 try {
   const decoder = await browser.newPage();
   for (const scale of SCALES) {
@@ -146,6 +157,37 @@ try {
       }
     });
     console.log(`${scale}x: ${crisp}/${total} straight strokes crisp`);
+
+    if (scale !== 1) continue;
+    icons.forEach((icon, index) => {
+      const originX = (index % COLUMNS) * CELL;
+      const originY = Math.floor(index / COLUMNS) * CELL;
+      let left: number = icon.size;
+      let top: number = icon.size;
+      let right = -1;
+      let bottom = -1;
+      for (let y = 0; y < icon.size; y++) {
+        for (let x = 0; x < icon.size; x++) {
+          if (darkness[(originY + y) * width + originX + x] < INK) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      }
+      // How far the middle of the ink is from the middle of the box.
+      const across = (left + right + 1 - icon.size) / 2;
+      const down = (top + bottom + 1 - icon.size) / 2;
+      if ([across, down].every((offset) => offset === 0 || offset === -0.5)) {
+        return;
+      }
+      offCentre.push(
+        `${icon.name}: columns ${left} to ${right} are ${across}px off centre, rows ${top} to ${bottom} are ${down}px off`,
+      );
+    });
+    console.log(
+      `1x: ${icons.length - offCentre.length}/${icons.length} drawings centred, or half a pixel up or left`,
+    );
   }
 } finally {
   await browser.close();
@@ -153,5 +195,10 @@ try {
 
 if (soft.length) {
   console.log(`\n${soft.length} soft strokes:\n${soft.join("\n")}`);
-  process.exit(1);
 }
+if (offCentre.length) {
+  console.log(
+    `\n${offCentre.length} drawings off centre:\n${offCentre.join("\n")}`,
+  );
+}
+if (soft.length || offCentre.length) process.exit(1);

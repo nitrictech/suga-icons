@@ -124,7 +124,9 @@ React components from them.
 
 `bun run test` checks the grid rules in the source at every size.
 `bun run sharpness` renders every icon at every size in Chromium at 1x and 2x
-and fails if any straight stroke doesn't come out solid; CI runs both.
+and fails if any straight stroke doesn't come out solid, or if a drawing sits
+anywhere but the middle of its box or half a pixel up or left of it; CI runs
+both.
 `bun run audit -- --only bot,send` writes `audit/sheet.png` for review,
 showing each icon at 1x, at 2x and with its 1x pixels zoomed, with its 12px
 and 20px versions beside it. `bun run preview` serves a searchable gallery of
