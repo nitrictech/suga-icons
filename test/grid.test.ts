@@ -7,8 +7,9 @@ import type { IconSize } from "../src/render-icon";
 // Stroke centres must stay inside 1.5 to size - 1.5, which leaves one empty
 // pixel on every side. A 1px stroke centred on 1.5 fills pixel 1, so a 16px
 // icon drawn edge to edge covers pixels 1 to 14, an even width that sits
-// exactly in the middle of the box. An icon with a stroke on its centre line
-// is an odd width instead and stops at size - 2.5, covering pixels 1 to 13.
+// exactly in the middle of the box. The few icons that are only a line on
+// their own middle, such as Plus, are an odd width instead and stop at
+// size - 2.5, covering pixels 1 to 13.
 const bounds = (size: IconSize) => ({ min: 1.5, max: size - 1.5 });
 
 const onHalfPixel = (value: number) =>
@@ -83,6 +84,16 @@ function problems(shape: Shape, size: IconSize): string[] {
     checkInside("circle", cx - r, cx + r, cy - r, cy + r);
     if (!onHalfPixel(cx - r) || !onHalfPixel(cy - r)) {
       found.push(`circle at ${cx},${cy} r=${r} has edges off half pixels`);
+    }
+  }
+
+  if (shape.tag === "ellipse" && isStroked(shape)) {
+    const [cx, cy, rx, ry] = [n("cx"), n("cy"), n("rx"), n("ry")];
+    checkInside("ellipse", cx - rx, cx + rx, cy - ry, cy + ry);
+    if (!onHalfPixel(cx - rx) || !onHalfPixel(cy - ry)) {
+      found.push(
+        `ellipse at ${cx},${cy} rx=${rx} ry=${ry} has edges off half pixels`,
+      );
     }
   }
 
