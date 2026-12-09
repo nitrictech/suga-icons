@@ -39,6 +39,16 @@ const INK = 0.375;
 // before it is reported.
 // Arcs are written to two decimal places, so they can be this far out.
 const OVERSHOOT = 0.02;
+
+type Axes = { across?: true; down?: true };
+
+// Icons split in two by a 1px line through their middle. Each is an odd size
+// on the listed axis, and at 1x its ink must mirror pixel for pixel about that
+// line, so neither half is drawn a pixel bigger than the other.
+const MIRRORED_DIVIDERS: Record<string, Axes> = {
+  "grid-2x2": { across: true, down: true },
+};
+
 // Icons that can't be centred, by file name, at every size they come in. A 1px
 // line can't lie in the exact middle of an even-sized box. Plus's bars, an
 // arrow's shaft and three evenly spaced rows need an odd size. The toolbar
@@ -46,7 +56,8 @@ const OVERSHOOT = 0.02;
 // `across` lets the icon sit half a pixel left of the middle and `down` half
 // a pixel above it. Every other icon keeps its outline an even size and is
 // redrawn so nothing 1px wide needs the middle, as described in the README.
-const HALF_A_PIXEL_OFF: Record<string, { across?: true; down?: true }> = {
+const HALF_A_PIXEL_OFF: Record<string, Axes> = {
+  ...MIRRORED_DIVIDERS,
   plus: { across: true, down: true },
   minus: { down: true },
   "arrow-up": { across: true },
@@ -131,6 +142,7 @@ const page = icons
 const browser = await chromium.launch();
 const soft: string[] = [];
 const offCentre: string[] = [];
+const asymmetric: string[] = [];
 const overshoot: string[] = [];
 try {
   const decoder = await browser.newPage();
@@ -236,20 +248,42 @@ try {
     console.log(`${scale}x: ${crisp}/${total} straight strokes crisp`);
 
     if (scale !== 1) continue;
+    let reflections = 0;
     icons.forEach((icon, index) => {
       const originX = (index % COLUMNS) * CELL;
       const originY = Math.floor(index / COLUMNS) * CELL;
+      const pixelAt = (x: number, y: number) =>
+        darkness[(originY + y) * width + originX + x];
       let left: number = icon.size;
       let top: number = icon.size;
       let right = -1;
       let bottom = -1;
       for (let y = 0; y < icon.size; y++) {
         for (let x = 0; x < icon.size; x++) {
-          if (darkness[(originY + y) * width + originX + x] < INK) continue;
+          if (pixelAt(x, y) < INK) continue;
           left = Math.min(left, x);
           right = Math.max(right, x);
           top = Math.min(top, y);
           bottom = Math.max(bottom, y);
+        }
+      }
+      for (const axis of ["across", "down"] as const) {
+        if (!MIRRORED_DIVIDERS[icon.file]?.[axis]) continue;
+        reflections++;
+        let changed = 0;
+        for (let y = top; y <= bottom; y++) {
+          for (let x = left; x <= right; x++) {
+            const reflected =
+              axis === "across"
+                ? pixelAt(left + right - x, y)
+                : pixelAt(x, top + bottom - y);
+            if (pixelAt(x, y) !== reflected) changed++;
+          }
+        }
+        if (changed > 0) {
+          asymmetric.push(
+            `${icon.name}: reflecting ${axis} changes ${changed} pixels`,
+          );
         }
       }
       // How far the middle of the ink is from the middle of the box.
@@ -267,6 +301,9 @@ try {
     });
     console.log(
       `1x: ${icons.length - offCentre.length}/${icons.length} drawings centred (${Object.keys(HALF_A_PIXEL_OFF).length} named icons may sit half a pixel up or left)`,
+    );
+    console.log(
+      `1x: ${reflections - asymmetric.length}/${reflections} reflections match pixel for pixel`,
     );
   }
 } finally {
@@ -286,4 +323,10 @@ if (overshoot.length) {
     `\n${overshoot.length} outlines reach into the empty pixel round the edge:\n${overshoot.join("\n")}`,
   );
 }
-if (soft.length || offCentre.length || overshoot.length) process.exit(1);
+if (asymmetric.length) {
+  console.log(
+    `\n${asymmetric.length} asymmetric reflections:\n${asymmetric.join("\n")}`,
+  );
+}
+if (soft.length || offCentre.length || overshoot.length || asymmetric.length)
+  process.exit(1);

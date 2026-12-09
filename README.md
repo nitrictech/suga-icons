@@ -109,21 +109,24 @@ React components from them.
 - Draw a symmetric picture exactly symmetric: equal halves, and every mark
   inside an outline in the middle of it. Never leave a mark half a pixel off
   its outline's middle, or make one arm or half longer than its twin.
-- A 1px line can't lie in the exact middle of an even width, so a centred,
-  symmetric icon can't have one. Keep the outline centred and, in this order:
-  - Redraw so nothing needs the middle. Globe has two parallels and no
+- A crisp 1px line can't lie in the exact middle of an even width. Try these
+  in order when the outline needs to stay centred.
+  - Redraw so nothing needs a middle stroke. Globe has two parallels and no
     equator, Monitor two legs and no neck, Bug no spine, and SquarePlus's plus
-    sits in an open corner of the square.
-  - Otherwise make the middle feature two pixels wide: the `i` and `!` marks,
-    BookOpen's spine, Grid2x2's cross.
+    sits in an open corner of the square. Box is an open carton with two
+    flaps folded out, and BookOpen has a ribbon marker where a spine would be.
+  - Otherwise make the middle feature two pixels wide, as in Network's trunk
+    and the `i` and `!` marks.
   - Put a point on the centre line itself, as on TriangleAlert's peak and the
     shields' tips. It renders as two soft pixels, which reads as a point; a
     flat one pixel long reads as blunt.
-- Only an icon that is little more than that line can't be centred: Plus's
-  bars, an arrow's shaft, Menu's three evenly spaced rows. Draw it an odd size
-  and exactly symmetric, half a pixel up and left, around 7.5 (5.5 at 12px,
-  9.5 at 20px), and add it to `HALF_A_PIXEL_OFF` in `scripts/sharpness.ts`,
-  which fails every other icon that is off centre.
+- When the middle stroke needs to be 1px wide, use an odd width for a vertical
+  stroke or an odd height for a horizontal one. Draw equal halves on either
+  side, as with Plus's bars, an arrow's shaft, Menu's middle row and
+  Grid2x2's cross. Centre the odd dimension around 7.5
+  (5.5 at 12px, 9.5 at 20px), half a pixel left or up. Keep any even
+  dimension exactly centred. The toolbar letters share the H's odd height.
+  List each odd axis in `HALF_A_PIXEL_OFF` in `scripts/sharpness.ts`.
 - Put horizontal and vertical lines on `.5` coordinates. Give stroked
   rectangles `.5` corners and whole-number sizes, and stroked circles a radius
   that puts their edges on `.5`.
