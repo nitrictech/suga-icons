@@ -102,15 +102,28 @@ React components from them.
 - Draw in the 16 by 16 view box and leave one empty pixel on every side:
   stroke centres stay inside 1.5 to 14.5 (1.5 to 10.5 at 12px, 1.5 to 18.5 at
   20px).
-- Centre the drawing in the box when you can. An icon with no stroke along its
-  centre line is drawn an even number of pixels wide, centred on 8 (6 at 12px,
-  10 at 20px), so it sits exactly in the middle. An icon that needs a stroke on
-  its centre line, such as Plus's bars or an arrow's shaft, can't sit in the
-  middle without blurring that stroke. Draw it an odd width, half a pixel up
-  and left: inside 1.5 to 13.5, centred on 7.5 (1.5 to 9.5 around 5.5 at 12px,
-  1.5 to 17.5 around 9.5 at 20px). Decide width and height separately, and
-  give icons that share an outline, such as the circle icons, the same size as
-  each other.
+- Centre the drawing exactly: make it an even number of pixels wide and tall,
+  around 8 (6 at 12px, 10 at 20px), so it has the same empty space on both
+  sides. Give icons that share an outline, such as the circle icons, the same
+  size as each other.
+- Draw a symmetric picture exactly symmetric: equal halves, and every mark
+  inside an outline in the middle of it. Never leave a mark half a pixel off
+  its outline's middle, or make one arm or half longer than its twin.
+- A 1px line can't lie in the exact middle of an even width, so a centred,
+  symmetric icon can't have one. Keep the outline centred and, in this order:
+  - Redraw so nothing needs the middle. Globe has two parallels and no
+    equator, Monitor two legs and no neck, Bug no spine, and SquarePlus's plus
+    sits in an open corner of the square.
+  - Otherwise make the middle feature two pixels wide: the `i` and `!` marks,
+    BookOpen's spine, Grid2x2's cross.
+  - Put a point on the centre line itself, as on TriangleAlert's peak and the
+    shields' tips. It renders as two soft pixels, which reads as a point; a
+    flat one pixel long reads as blunt.
+- Only an icon that is little more than that line can't be centred: Plus's
+  bars, an arrow's shaft, Menu's three evenly spaced rows. Draw it an odd size
+  and exactly symmetric, half a pixel up and left, around 7.5 (5.5 at 12px,
+  9.5 at 20px), and add it to `HALF_A_PIXEL_OFF` in `scripts/sharpness.ts`,
+  which fails every other icon that is off centre.
 - Put horizontal and vertical lines on `.5` coordinates. Give stroked
   rectangles `.5` corners and whole-number sizes, and stroked circles a radius
   that puts their edges on `.5`.
@@ -125,13 +138,15 @@ React components from them.
 
 `bun run test` checks the grid rules in the source at every size.
 `bun run sharpness` renders every icon at every size in Chromium at 1x and 2x
-and fails if any straight stroke doesn't come out solid, or if a drawing sits
-anywhere but the middle of its box or half a pixel up or left of it; CI runs
-both.
+and fails if any straight stroke doesn't come out solid, if a drawing isn't
+exactly in the middle of its box (the few icons that can't be are listed in
+the script), or if an outline reaches into the empty pixel round the edge, as
+a curve can by bulging past its end points; CI runs both.
 `bun run audit -- --only bot,send` writes `audit/sheet.png` for review,
-showing each icon at 1x, at 2x and with its 1x pixels zoomed, with its 12px
-and 20px versions beside it. `bun run preview` serves a searchable gallery of
-every icon.
+showing each icon at 1x, at 1.25x and at 2x, with its 1x and 1.25x pixels
+zoomed and its 12px and 20px versions beside it. 1.25x is 125% display
+scaling, where no stroke lands on whole pixels. `bun run preview` serves a
+searchable gallery of every icon.
 
 Icons are sharp at whole-number pixel ratios (1x, 2x, 3x). At fractional
 ratios, such as 125% or 150% display scaling, and under a CSS transform that
