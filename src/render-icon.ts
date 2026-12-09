@@ -9,7 +9,7 @@ export type IconProps = SVGProps<SVGSVGElement>;
 export type IconComponent = ComponentType<IconProps>;
 
 /** The sizes icons are drawn for. Each size has its own view box. */
-export type IconSize = 11 | 15 | 19;
+export type IconSize = 12 | 16 | 20;
 
 /** The shapes inside an icon's `<svg>`: element names and their React props. */
 export type IconNode = readonly (readonly [
@@ -25,7 +25,7 @@ export function renderIcon(
   name: string,
   node: IconNode,
   props: IconProps,
-  size: IconSize = 15,
+  size: IconSize = 16,
 ): ReactElement {
   return createElement(
     "svg",

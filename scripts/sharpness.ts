@@ -1,6 +1,6 @@
 // Renders every icon, at every size, as inline SVG in Chromium at 1x and 2x
 // and checks that each straight stroke lands on whole pixels and that each
-// drawing is centred in its box.
+// drawing sits in the middle of the box every icon shares.
 //
 //   bun run sharpness
 //
@@ -10,10 +10,16 @@
 // fails, as does one the renderer draws faint. Neighbouring shapes don't
 // count, so a diagonal's soft edge beside a crisp line is not reported.
 //
-// At 1x it also finds the first and last pixel column and row each icon
-// inks. The drawing must leave the outermost pixel on every side empty, which
-// a curve can break by bulging past its end points where the grid test
-// doesn't look, and it must sit exactly in the middle of the box.
+// Every icon is drawn inside one box: pixels 1 to size - 3, which is 13 pixels
+// for a 16px icon. At 1x it finds the first and last pixel column and row each
+// icon inks. The drawing must stay inside the box, which a curve can break by
+// bulging past its end points where the grid test doesn't look, and it must
+// sit exactly in the middle of it, so every icon has the same centre.
+//
+// Those pixels are counted only when they are dark enough to see, so a curve
+// that pokes a fraction of a pixel past the box passes while its edge renders
+// soft. So it also measures each outline exactly: no stroke or fill may reach
+// past the box.
 // Lists every failure and exits with an error if there are any.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +35,9 @@ const SCALES = [1, 2];
 // A pixel counts as part of the drawing when it is at least this dark. Faint
 // pixels, such as the halo round a line's rounded end, don't.
 const INK = 0.375;
+// How far, in pixels, an outline may pass the live area before it is reported.
+// Arcs are written to two decimal places, so they can be this far out.
+const OVERSHOOT = 0.02;
 
 type Stroke = { horizontal: boolean; at: number; along: number };
 
@@ -91,8 +100,44 @@ const browser = await chromium.launch();
 const soft: string[] = [];
 const offCentre: string[] = [];
 const inMargin: string[] = [];
+const overshoot: string[] = [];
 try {
   const decoder = await browser.newPage();
+
+  await decoder.setContent(`<body style="margin:0">${page}</body>`);
+  const outlines = await decoder.evaluate(() =>
+    [...document.querySelectorAll("svg")].map((svg) => {
+      const outline = {
+        left: Infinity,
+        top: Infinity,
+        right: -Infinity,
+        bottom: -Infinity,
+      };
+      for (const shape of svg.querySelectorAll<SVGGraphicsElement>("*")) {
+        const box = shape.getBBox();
+        // A stroke reaches half its width past the line it follows.
+        const reach = shape.getAttribute("stroke") === "none" ? 0 : 0.5;
+        outline.left = Math.min(outline.left, box.x - reach);
+        outline.top = Math.min(outline.top, box.y - reach);
+        outline.right = Math.max(outline.right, box.x + box.width + reach);
+        outline.bottom = Math.max(outline.bottom, box.y + box.height + reach);
+      }
+      return outline;
+    }),
+  );
+  icons.forEach((icon, index) => {
+    const { left, top, right, bottom } = outlines[index];
+    const inside =
+      Math.min(left, top) >= 1 - OVERSHOOT &&
+      Math.max(right, bottom) <= icon.size - 2 + OVERSHOOT;
+    if (inside) return;
+    overshoot.push(
+      `${icon.name}: its outline runs from ${left.toFixed(2)} to ${right.toFixed(2)} across and ${top.toFixed(2)} to ${bottom.toFixed(2)} down`,
+    );
+  });
+  console.log(
+    `${icons.length - overshoot.length}/${icons.length} outlines stay inside the box`,
+  );
   for (const scale of SCALES) {
     const tab = await browser.newPage({
       deviceScaleFactor: scale,
@@ -176,15 +221,15 @@ try {
           bottom = Math.max(bottom, y);
         }
       }
-      const last = icon.size - 1;
-      if (left === 0 || top === 0 || right === last || bottom === last) {
+      const last = icon.size - 3;
+      if (left < 1 || top < 1 || right > last || bottom > last) {
         inMargin.push(
-          `${icon.name}: columns ${left} to ${right}, rows ${top} to ${bottom} reach the outermost pixel`,
+          `${icon.name}: columns ${left} to ${right}, rows ${top} to ${bottom} leave the box, pixels 1 to ${last}`,
         );
       }
       // How far the middle of the ink is from the middle of the box.
-      const across = (left + right + 1 - icon.size) / 2;
-      const down = (top + bottom + 1 - icon.size) / 2;
+      const across = (left + right - 1 - last) / 2;
+      const down = (top + bottom - 1 - last) / 2;
       if (across === 0 && down === 0) return;
       offCentre.push(
         `${icon.name}: columns ${left} to ${right} are ${across}px off centre, rows ${top} to ${bottom} are ${down}px off`,
@@ -194,7 +239,7 @@ try {
       `1x: ${icons.length - offCentre.length}/${icons.length} drawings centred`,
     );
     console.log(
-      `1x: ${icons.length - inMargin.length}/${icons.length} drawings leave the outermost pixel empty`,
+      `1x: ${icons.length - inMargin.length}/${icons.length} drawings stay inside the box`,
     );
   }
 } finally {
@@ -211,7 +256,14 @@ if (offCentre.length) {
 }
 if (inMargin.length) {
   console.log(
-    `\n${inMargin.length} drawings in the margin:\n${inMargin.join("\n")}`,
+    `\n${inMargin.length} drawings outside the box:\n${inMargin.join("\n")}`,
   );
 }
-if (soft.length || offCentre.length || inMargin.length) process.exit(1);
+if (overshoot.length) {
+  console.log(
+    `\n${overshoot.length} outlines past the box:\n${overshoot.join("\n")}`,
+  );
+}
+if (soft.length || offCentre.length || inMargin.length || overshoot.length) {
+  process.exit(1);
+}

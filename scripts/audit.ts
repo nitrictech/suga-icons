@@ -6,8 +6,8 @@
 // Writes audit/sheet.png: each icon at 1x, at 1.25x and at 2x, then its 1x
 // and 1.25x pixels zoomed 8 times, so blur and stray pixels are easy to spot.
 // 1.25x is 125% display scaling, where no stroke lands on whole pixels; it
-// shows how soft an icon goes there. An icon's 11px and 19px versions sit
-// beside its 15px one. `bun run sharpness` does the measuring; this is for
+// shows how soft an icon goes there. An icon's 12px and 20px versions sit
+// beside its 16px one. `bun run sharpness` does the measuring; this is for
 // looking.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,5 +1,5 @@
-// Writes one module per icon to src/icons (11px and 19px icons go in
-// src/icons/small and src/icons/large), the src/index.ts barrel, and src/catalog.ts,
+// Writes one module per icon to src/icons (12px and 20px icons go in
+// src/icons/12 and src/icons/20), the src/index.ts barrel, and src/catalog.ts,
 // which lists every icon by name for the tests and preview.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,8 +18,8 @@ function iconModule(icon: Icon): string {
       Object.entries(attributes).map(([key, value]) => [camelCase(key), value]),
     ),
   ]);
-  const root = icon.size === 15 ? ".." : "../..";
-  const size = icon.size === 15 ? "" : `, ${icon.size}`;
+  const root = icon.size === 16 ? ".." : "../..";
+  const size = icon.size === 16 ? "" : `, ${icon.size}`;
   return [
     `// Generated from icons/${icon.path}.svg by scripts/generate.ts.`,
     `import type { ReactElement } from "react";`,
