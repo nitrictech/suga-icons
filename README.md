@@ -52,8 +52,8 @@ The source SVGs ship too, at `@nitric/suga-icons/svg/<name>.svg`.
 A 16px icon shown at another size stops being sharp. Shrunk to 12px or less,
 its strokes thin to well under a pixel and render faint and grey. Enlarged to
 20px, its strokes become 1.25px wide and land between pixels. So some icons
-also come drawn separately for 12px and 20px, each with true 1px strokes on
-that size's own pixel grid, matching the weight of the 16px set.
+also come drawn separately for 12px and 20px, each on its own pixel grid
+and matching the weight of its 16px version.
 
 Each size has its own export, named with the size as a suffix, so one file can
 use all three:
@@ -71,6 +71,9 @@ icons. To import one directly, put the size in the path:
 `@nitric/suga-icons/icons/12/plus`, and `@nitric/suga-icons/svg/12/plus.svg`
 for the source.
 
+For a heavier plus in a button, use `PlusBold` at 16px or `PlusBold20` at
+20px. Their 2px bars sit exactly in the middle of the box and stay sharp at 1x.
+
 - Use 12px icons in very small spots, such as inside an 18px circle or a 16px
   badge.
 - Use 20px icons where an icon sits alone and a 16px one looks undersized, such
@@ -87,8 +90,8 @@ size. Only some icons have 12px and 20px versions:
   Webhook, Wrench, X
 - 20px: Archive, CalendarClock, ChevronLeft, FilePen, FileText, Globe, Inbox,
   Library, MessageCircle, MessageSquareOff, Monitor, Pencil, PencilLine, Plus,
-  RefreshCcw, Search, Settings, ShieldCheck, Sliders, SmilePlus, Upload, User,
-  X
+  PlusBold, RefreshCcw, Search, Settings, ShieldCheck, Sliders, SmilePlus,
+  Upload, User, X
 
 ## Drawing an icon
 
