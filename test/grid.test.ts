@@ -4,12 +4,8 @@ import { describe, expect, test } from "vitest";
 import { ICONS_DIR, readIcons, type Shape, SIZES } from "../scripts/read-icons";
 import type { IconSize } from "../src/render-icon";
 
-// Stroke centres must stay inside 1.5 to size - 1.5, which leaves one empty
-// pixel on every side. A 1px stroke centred on 1.5 fills pixel 1, so a 16px
-// icon drawn edge to edge covers pixels 1 to 14, an even width that sits
-// exactly in the middle of the box. The few icons that are only a line on
-// their own middle, such as Plus, are an odd width instead and stop at
-// size - 2.5, covering pixels 1 to 13.
+// A 1px stroke centred on 1.5 fills pixel 1, leaving the outer pixel clear.
+// The Chromium check measures the full outline, including fills and curves.
 const bounds = (size: IconSize) => ({ min: 1.5, max: size - 1.5 });
 
 const onHalfPixel = (value: number) =>

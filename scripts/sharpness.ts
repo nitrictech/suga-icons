@@ -1,20 +1,16 @@
 // Renders every icon, at every size, as inline SVG in Chromium at 1x and 2x
-// and checks that each straight stroke lands on whole pixels, that each
-// drawing is centred in its box and that none reaches into the empty pixel
-// round the edge.
+// and checks the weight of straight lines, the centring of the drawing
+// and the empty pixel around it.
 //
 //   bun run sharpness
 //
-// For every horizontal or vertical stroke at least 2px long, it looks across
-// the stroke at its midpoint. The pixels lying wholly inside the stroke must
-// render solid. A stroke that straddles two pixel rows has no such pixel and
-// fails, as does one the renderer draws faint. Neighbouring shapes don't
-// count, so a diagonal's soft edge beside a crisp line is not reported.
+// Sample across straight strokes and filled bars. Whole pixels inside the
+// line must render solid. A centred 1.5px bar shares its weight evenly
+// between two rows at 1x and has two solid rows and two half rows at 2x.
 //
-// At 1x it also finds the first and last pixel column and row each icon
-// inks. The drawing must sit exactly in the middle of the box. The only
-// icons let off are those in HALF_A_PIXEL_OFF, which may sit half a pixel
-// up or left of the middle on the listed axes.
+// At both scales the first and last inked rows and columns must leave equal
+// margins. Check the vector bounds too, since a small offset can disappear
+// when the browser rounds to device pixels.
 //
 // It also measures each outline exactly. No stroke or fill may reach into the
 // empty pixel on each side of the box, which a curve can do by bulging past
@@ -28,74 +24,48 @@ import svgpath from "svgpath";
 import { ICONS_DIR, type Icon, readIcons } from "./read-icons";
 
 const MIN_LENGTH = 2;
-const CRISP = 0.9;
+const COVERAGE_TOLERANCE = 0.1;
 const CELL = 24;
 const COLUMNS = 12;
 const SCALES = [1, 2];
 // A pixel counts as part of the drawing when it is at least this dark. Faint
 // pixels, such as the halo round a line's rounded end, don't.
 const INK = 0.375;
-// How far, in pixels, an outline may reach into the empty pixel round the edge
-// before it is reported.
-// Arcs are written to two decimal places, so they can be this far out.
-const OVERSHOOT = 0.02;
+// Allow for arcs written to two decimal places.
+const OUTLINE_TOLERANCE = 0.02;
 
-type Axes = { across?: true; down?: true };
+// Equal margins alone wouldn't catch a divider shifted inside its frame.
+const MIRRORED = new Set(["grid-2x2", "plus", "plus-bold", "minus", "menu"]);
 
-// Icons split in two by a 1px line through their middle. Each is an odd size
-// on the listed axis, and at 1x its ink must mirror pixel for pixel about that
-// line, so neither half is drawn a pixel bigger than the other.
-const MIRRORED_DIVIDERS: Record<string, Axes> = {
-  "grid-2x2": { across: true, down: true },
+type Stroke = {
+  horizontal: boolean;
+  at: number;
+  along: number;
+  thickness: number;
 };
-
-// Icons that can't be centred, by file name, at every size they come in. A 1px
-// line can't lie in the exact middle of an even-sized box. Plus's bars, an
-// arrow's shaft and three evenly spaced rows need an odd size. The toolbar
-// letters share the H's odd height so its crossbar sits on the middle row.
-// `across` lets the icon sit half a pixel left of the middle and `down` half
-// a pixel above it. Every other icon keeps its outline an even size and is
-// redrawn so nothing 1px wide needs the middle, as described in the README.
-const HALF_A_PIXEL_OFF: Record<string, Axes> = {
-  ...MIRRORED_DIVIDERS,
-  plus: { across: true, down: true },
-  minus: { down: true },
-  "arrow-up": { across: true },
-  "arrow-down": { across: true },
-  "arrow-left": { down: true },
-  "arrow-right": { down: true },
-  "heading-1": { down: true },
-  "heading-2": { down: true },
-  "heading-3": { down: true },
-  bold: { down: true },
-  italic: { down: true },
-  underline: { down: true },
-  strikethrough: { down: true },
-  type: { across: true, down: true },
-  list: { down: true },
-  "list-checks": { down: true },
-  "list-filter": { down: true },
-  "list-ordered": { down: true },
-  logs: { down: true },
-  menu: { down: true },
-  "text-quote": { down: true },
-};
-
-type Stroke = { horizontal: boolean; at: number; along: number };
 
 function straightStrokes(icon: Icon): Stroke[] {
   const strokes: Stroke[] = [];
   const add = (x1: number, y1: number, x2: number, y2: number) => {
     if (y1 === y2 && Math.abs(x2 - x1) >= MIN_LENGTH) {
-      strokes.push({ horizontal: true, at: y1, along: (x1 + x2) / 2 });
+      strokes.push({
+        horizontal: true,
+        at: y1,
+        along: (x1 + x2) / 2,
+        thickness: 1,
+      });
     }
     if (x1 === x2 && Math.abs(y2 - y1) >= MIN_LENGTH) {
-      strokes.push({ horizontal: false, at: x1, along: (y1 + y2) / 2 });
+      strokes.push({
+        horizontal: false,
+        at: x1,
+        along: (y1 + y2) / 2,
+        thickness: 1,
+      });
     }
   };
   for (const { tag, attributes } of icon.shapes) {
-    if (attributes.stroke === "none") continue;
-    if (tag === "path") {
+    if (tag === "path" && attributes.stroke !== "none") {
       svgpath(attributes.d)
         .abs()
         .iterate((segment, _index, x, y) => {
@@ -110,6 +80,19 @@ function straightStrokes(icon: Icon): Stroke[] {
       const [x, y, width, height, rx] = ["x", "y", "width", "height", "rx"].map(
         (key) => Number(attributes[key] ?? 0),
       );
+      if (attributes.stroke === "none") {
+        const horizontal = width > height;
+        const length = Math.max(width, height);
+        if (length - 2 * rx < MIN_LENGTH || width === height) continue;
+        // Use the first whole pixel past the rounded end, away from joins.
+        strokes.push({
+          horizontal,
+          at: horizontal ? y + height / 2 : x + width / 2,
+          along: Math.ceil((horizontal ? x : y) + rx) + 0.5,
+          thickness: Math.min(width, height),
+        });
+        continue;
+      }
       // Only the straight part between the rounded corners.
       add(x + rx, y, x + width - rx, y);
       add(x + rx, y + height, x + width - rx, y + height);
@@ -117,7 +100,23 @@ function straightStrokes(icon: Icon): Stroke[] {
       add(x + width, y + rx, x + width, y + height - rx);
     }
   }
+  // Plus is a single filled path. Measure each arm away from the joint.
+  if (icon.file === "plus") {
+    const at = icon.size / 2;
+    for (const along of [at - 1.5, at + 1.5]) {
+      strokes.push({ horizontal: true, at, along, thickness: 1.5 });
+      strokes.push({ horizontal: false, at, along, thickness: 1.5 });
+    }
+  }
   return strokes;
+}
+
+function expectedCoverage(thickness: number, scale: number): number[] {
+  if (thickness === 1.5) {
+    return scale === 1 ? [0.75, 0.75] : [0.5, 1, 1, 0.5];
+  }
+  if (!Number.isInteger(thickness) || thickness <= 0) return [];
+  return Array<number>(thickness * scale).fill(1);
 }
 
 const icons = readIcons().map((icon) => ({
@@ -140,7 +139,7 @@ const page = icons
   .join("");
 
 const browser = await chromium.launch();
-const soft: string[] = [];
+const wrongCoverage: string[] = [];
 const offCentre: string[] = [];
 const asymmetric: string[] = [];
 const overshoot: string[] = [];
@@ -170,16 +169,25 @@ try {
   );
   icons.forEach((icon, index) => {
     const { left, top, right, bottom } = outlines[index];
-    const inside =
-      Math.min(left, top) >= 1 - OVERSHOOT &&
-      Math.max(right, bottom) <= icon.size - 1 + OVERSHOOT;
-    if (inside) return;
-    overshoot.push(
-      `${icon.name}: its outline runs from ${left.toFixed(2)} to ${right.toFixed(2)} across and ${top.toFixed(2)} to ${bottom.toFixed(2)} down`,
-    );
+    const bounds = `${icon.name}: outline from ${left.toFixed(2)} to ${right.toFixed(2)} across and ${top.toFixed(2)} to ${bottom.toFixed(2)} down`;
+    if (
+      Math.min(left, top) < 1 - OUTLINE_TOLERANCE ||
+      Math.max(right, bottom) > icon.size - 1 + OUTLINE_TOLERANCE
+    ) {
+      overshoot.push(bounds);
+    }
+    if (
+      Math.abs(left + right - icon.size) > OUTLINE_TOLERANCE ||
+      Math.abs(top + bottom - icon.size) > OUTLINE_TOLERANCE
+    ) {
+      offCentre.push(bounds);
+    }
   });
   console.log(
     `${icons.length - overshoot.length}/${icons.length} outlines leave an empty pixel on every side`,
+  );
+  console.log(
+    `${icons.length - offCentre.length}/${icons.length} outlines centred`,
   );
   for (const scale of SCALES) {
     const tab = await browser.newPage({
@@ -210,56 +218,50 @@ try {
 
     let crisp = 0;
     let total = 0;
+    let centred = 0;
+    let reflections = 0;
+    let matches = 0;
     icons.forEach((icon, index) => {
-      const originX = (index % COLUMNS) * CELL;
-      const originY = Math.floor(index / COLUMNS) * CELL;
-      for (const { horizontal, at, along } of icon.strokes) {
-        const centre = ((horizontal ? originY : originX) + at) * scale;
-        const across = Math.floor(
-          ((horizontal ? originX : originY) + along) * scale,
-        );
-        // A 1px stroke is `scale` device pixels wide.
-        const inside: number[] = [];
-        for (
-          let p = Math.ceil(centre - scale / 2);
-          p + 1 <= centre + scale / 2;
-          p++
-        ) {
-          inside.push(
-            horizontal
-              ? darkness[p * width + across]
-              : darkness[across * width + p],
-          );
-        }
-        const score = inside.length ? Math.min(...inside) : 0;
+      const originX = (index % COLUMNS) * CELL * scale;
+      const originY = Math.floor(index / COLUMNS) * CELL * scale;
+      const size = icon.size * scale;
+      const pixelAt = (x: number, y: number) =>
+        darkness[(originY + y) * width + originX + x];
+      for (const { horizontal, at, along, thickness } of icon.strokes) {
+        const coverage = expectedCoverage(thickness, scale);
+        const start = at * scale - coverage.length / 2;
+        const across = Math.floor(along * scale);
         total++;
-        if (score >= CRISP) {
-          crisp++;
-          continue;
-        }
         const where = horizontal
           ? `horizontal y=${at} at x=${along}`
           : `vertical x=${at} at y=${along}`;
-        soft.push(
-          `${scale}x  ${icon.name}: ${where} is ${(score * 100).toFixed(0)}% solid`,
+        const line = `${scale}x  ${icon.name}: ${thickness}px ${where}`;
+        if (!coverage.length || !Number.isInteger(start)) {
+          wrongCoverage.push(`${line} is off the pixel grid`);
+          continue;
+        }
+        const actual = coverage.map((_, i) =>
+          horizontal ? pixelAt(across, start + i) : pixelAt(start + i, across),
         );
+        if (
+          actual.every(
+            (value, i) => Math.abs(value - coverage[i]) <= COVERAGE_TOLERANCE,
+          )
+        ) {
+          crisp++;
+        } else {
+          wrongCoverage.push(
+            `${line} covers ${actual.map((v) => v.toFixed(2))}, expected ${coverage}`,
+          );
+        }
       }
-    });
-    console.log(`${scale}x: ${crisp}/${total} straight strokes crisp`);
 
-    if (scale !== 1) continue;
-    let reflections = 0;
-    icons.forEach((icon, index) => {
-      const originX = (index % COLUMNS) * CELL;
-      const originY = Math.floor(index / COLUMNS) * CELL;
-      const pixelAt = (x: number, y: number) =>
-        darkness[(originY + y) * width + originX + x];
-      let left: number = icon.size;
-      let top: number = icon.size;
+      let left = size;
+      let top = size;
       let right = -1;
       let bottom = -1;
-      for (let y = 0; y < icon.size; y++) {
-        for (let x = 0; x < icon.size; x++) {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
           if (pixelAt(x, y) < INK) continue;
           left = Math.min(left, x);
           right = Math.max(right, x);
@@ -267,55 +269,58 @@ try {
           bottom = Math.max(bottom, y);
         }
       }
-      for (const axis of ["across", "down"] as const) {
-        if (!MIRRORED_DIVIDERS[icon.file]?.[axis]) continue;
+      if (
+        right >= 0 &&
+        left + right + 1 === size &&
+        top + bottom + 1 === size
+      ) {
+        centred++;
+      } else {
+        offCentre.push(
+          `${scale}x  ${icon.name}: columns ${left} to ${right}, rows ${top} to ${bottom} in a ${size}px box`,
+        );
+      }
+      if (!MIRRORED.has(icon.file)) return;
+      // At 2x Chromium antialiases opposite round caps differently.
+      const inkAt = (x: number, y: number) =>
+        scale === 1 ? pixelAt(x, y) : pixelAt(x, y) >= INK;
+      for (const axis of ["across", "down"]) {
         reflections++;
         let changed = 0;
-        for (let y = top; y <= bottom; y++) {
-          for (let x = left; x <= right; x++) {
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
             const reflected =
               axis === "across"
-                ? pixelAt(left + right - x, y)
-                : pixelAt(x, top + bottom - y);
-            if (pixelAt(x, y) !== reflected) changed++;
+                ? inkAt(size - 1 - x, y)
+                : inkAt(x, size - 1 - y);
+            if (inkAt(x, y) !== reflected) changed++;
           }
         }
         if (changed > 0) {
           asymmetric.push(
-            `${icon.name}: reflecting ${axis} changes ${changed} pixels`,
+            `${scale}x  ${icon.name}: reflecting ${axis} changes ${changed} pixels`,
           );
+        } else {
+          matches++;
         }
       }
-      // How far the middle of the ink is from the middle of the box.
-      const across = (left + right + 1 - icon.size) / 2;
-      const down = (top + bottom + 1 - icon.size) / 2;
-      const allowed = HALF_A_PIXEL_OFF[icon.file] ?? {};
-      const inPlace = (offset: number, mayBeOff?: true) =>
-        offset === 0 || (mayBeOff === true && offset === -0.5);
-      if (inPlace(across, allowed.across) && inPlace(down, allowed.down)) {
-        return;
-      }
-      offCentre.push(
-        `${icon.name}: columns ${left} to ${right} are ${across}px off centre, rows ${top} to ${bottom} are ${down}px off`,
-      );
     });
-    console.log(
-      `1x: ${icons.length - offCentre.length}/${icons.length} drawings centred (${Object.keys(HALF_A_PIXEL_OFF).length} named icons may sit half a pixel up or left)`,
-    );
-    console.log(
-      `1x: ${reflections - asymmetric.length}/${reflections} reflections match pixel for pixel`,
-    );
+    console.log(`${scale}x: ${crisp}/${total} straight line samples crisp`);
+    console.log(`${scale}x: ${centred}/${icons.length} drawings centred`);
+    console.log(`${scale}x: ${matches}/${reflections} reflections match`);
   }
 } finally {
   await browser.close();
 }
 
-if (soft.length) {
-  console.log(`\n${soft.length} soft strokes:\n${soft.join("\n")}`);
+if (wrongCoverage.length) {
+  console.log(
+    `\n${wrongCoverage.length} lines with unexpected coverage:\n${wrongCoverage.join("\n")}`,
+  );
 }
 if (offCentre.length) {
   console.log(
-    `\n${offCentre.length} drawings off centre:\n${offCentre.join("\n")}`,
+    `\n${offCentre.length} centring failures:\n${offCentre.join("\n")}`,
   );
 }
 if (overshoot.length) {
@@ -328,5 +333,10 @@ if (asymmetric.length) {
     `\n${asymmetric.length} asymmetric reflections:\n${asymmetric.join("\n")}`,
   );
 }
-if (soft.length || offCentre.length || overshoot.length || asymmetric.length)
+if (
+  wrongCoverage.length ||
+  offCentre.length ||
+  overshoot.length ||
+  asymmetric.length
+)
   process.exit(1);
