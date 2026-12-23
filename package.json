@@ -1,7 +1,7 @@
 {
   "name": "@nitric/suga-icons",
   "version": "0.0.0",
-  "description": "Icons drawn on a 16px pixel grid, so they stay sharp at 16px on 1x screens, with some also drawn for 12px and 20px.",
+  "description": "Centred React icons drawn for 16px, with selected 12px and 20px versions, checked at 1x and 2x.",
   "license": "MIT",
   "type": "module",
   "repository": {
